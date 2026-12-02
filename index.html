@@ -58,6 +58,8 @@
   main { padding-bottom: 48px; }
   h1 { font-size: 30px; font-weight: 750; line-height: 1.1; letter-spacing: -.015em; margin: 24px 0 0; }
   .sub { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
+  .swapflag { display: inline-block; margin: 12px 0 0; padding: 4px 11px; border-radius: 999px;
+              background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 650; letter-spacing: .01em; }
   h2 { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
        margin: 32px 0 4px; }
   .warm { font-size: 15px; margin: 16px 0 0; max-width: 62ch; }
@@ -148,7 +150,8 @@ function list(items, w) {
 function dayView(d) {
   const w = week - 1, warm = d.items.find(it => /^warm-up/i.test(it.name));
   const items = d.items.filter(it => it !== warm);
-  return `<h1>${d.day}</h1><p class="sub">${d.note || ''}</p>
+  const swapNow = swapSlug(d) === today && slug(d) !== today; // viewing the swap day on its swap weekday
+  return `<h1>${d.day}</h1>${swapNow ? `<p class="swapflag">Today · running as the ${d.swap} swap</p>` : ''}<p class="sub">${d.note || ''}</p>
     ${warm ? `<p class="warm"><b>Warm-up:</b> ${warm.name.replace(/^warm-up:\s*/i, '')}</p>` : ''}
     <h2>Session</h2>${list(items, w)}
     ${d.evening ? `<h2>Evening</h2>${list(d.evening, w)}` : ''}`;
@@ -167,11 +170,14 @@ function notesView() {
 
 const slug = d => d.day.slice(0, 3).toLowerCase();
 const DOW = ['sun','mon','tue','wed','thu','fri','sat'], today = DOW[new Date().getDay()];
+// a day may name an alternate weekday it can be run on (Friday ⇄ Thursday); it counts as "today" then too
+const swapSlug = d => d.swap ? d.swap.slice(0, 3).toLowerCase() : '';
+const isToday = d => slug(d) === today || swapSlug(d) === today;
 
 // no hash → today's session, or the next one coming up
 function defaultTab() {
   const t = DOW.indexOf(today);
-  for (let k = 0; k < 7; k++) { const d = data.days.find(d => slug(d) === DOW[(t + k) % 7]); if (d) return slug(d); }
+  for (let k = 0; k < 7; k++) { const dow = DOW[(t + k) % 7], d = data.days.find(d => slug(d) === dow || swapSlug(d) === dow); if (d) return slug(d); }
   return 'notes';
 }
 
@@ -179,8 +185,11 @@ function render() {
   // on open, the date picks the day (today's session, else the next one) — a stale hash never wins
   if (firstRender) { firstRender = false; tab = defaultTab(); history.replaceState(null, '', '#' + tab); }
   else tab = location.hash.slice(1) || defaultTab();
-  tabs.innerHTML = data.days.map(d => [slug(d), d.day.slice(0, 3)]).concat([['notes', 'Notes']])
-    .map(([s, l]) => `<button data-t="${s}" aria-pressed="${s === tab}"${s === today ? ' class="today" aria-label="' + l + ' (today)"' : ''}>${l}</button>`).join('');
+  tabs.innerHTML = data.days.map(d => {
+    const s = slug(d), l = d.day.slice(0, 3);
+    const now = isToday(d) ? ` class="today" aria-label="${l} (today${swapSlug(d) === today && s !== today ? ', ' + d.swap + ' swap' : ''})"` : '';
+    return `<button data-t="${s}" aria-pressed="${s === tab}"${now}>${l}</button>`;
+  }).join('') + `<button data-t="notes" aria-pressed="${tab === 'notes'}">Notes</button>`;
   const d = data.days.find(d => slug(d) === tab);
   weeks.hidden = !d;
   weeks.innerHTML = [1, 2, 3, 4].map(n =>

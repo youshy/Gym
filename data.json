@@ -62,6 +62,7 @@
     },
     {
       "day": "Friday",
+      "swap": "Thursday",
       "note": "deadlift (low) + power clean · PULL day — run it Thursday if you swap · ~70 min + 15 cardio",
       "items": [
         {"name": "Warm-up: cat-cow, hip hinges, glute bridges, front-rack stretch → empty-bar clean complex → 60 ×5"},
