@@ -45,6 +45,16 @@
                 font-size: 15px; font-weight: 550; color: var(--muted); transition: background-color .15s, color .15s; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 
+  /* keep-awake toggle: quiet pill, fills with the accent when live */
+  .util { display: flex; justify-content: flex-end; margin-top: 12px; }
+  .wakebtn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px;
+             border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+             border-radius: 999px; font-size: 13px; font-weight: 600;
+             transition: background-color .15s, color .15s, border-color .15s; }
+  .wakebtn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .45; }
+  .wakebtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .wakebtn[aria-pressed="true"]::before { opacity: 1; }
+
   main { padding-bottom: 48px; }
   h1 { font-size: 30px; font-weight: 750; line-height: 1.1; letter-spacing: -.015em; margin: 24px 0 0; }
   .sub { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
@@ -85,9 +95,11 @@
 <body>
 <header><nav class="wrap tabs" id="tabs" aria-label="Day"></nav></header>
 <main class="wrap">
+  <div class="util"><button id="wake" class="wakebtn" type="button" aria-pressed="false">Keep screen on</button></div>
   <nav class="seg" id="weeks" aria-label="Week"></nav>
   <div id="view"><p class="sub">Loading…</p></div>
 </main>
+<script src="nosleep.min.js"></script>
 <script>
 // 5/3/1: [set 1, set 2, top set] percent of TM and reps, per week (week 4 = deload)
 const PCT  = [[.65,.75,.85], [.70,.80,.90], [.75,.85,.95], [.40,.50,.60]];
@@ -95,7 +107,7 @@ const REPS = [[5,5,5], [3,3,3], [5,3,1], [5,5,5]];
 const down = x => Math.floor(x / 2.5 + 1e-9) * 2.5; // round down to a loadable plate
 console.assert(down(115*.65) === 72.5 && down(95*.85) === 80 && down(115*.5) === 57.5, '5/3/1 rounding broke');
 
-let data, week = +localStorage.week || 1, tab;
+let data, week = +localStorage.week || 1, tab, firstRender = true;
 const isNum = v => typeof v === 'number' || /^[\d.×]+$/.test(v);
 const loadHtml = v => v === undefined ? '' :
   isNum(v) ? `<span class="load">${v} kg</span>` : `<span class="load word">${v}</span>`;
@@ -164,7 +176,9 @@ function defaultTab() {
 }
 
 function render() {
-  tab = location.hash.slice(1) || defaultTab();
+  // on open, the date picks the day (today's session, else the next one) — a stale hash never wins
+  if (firstRender) { firstRender = false; tab = defaultTab(); history.replaceState(null, '', '#' + tab); }
+  else tab = location.hash.slice(1) || defaultTab();
   tabs.innerHTML = data.days.map(d => [slug(d), d.day.slice(0, 3)]).concat([['notes', 'Notes']])
     .map(([s, l]) => `<button data-t="${s}" aria-pressed="${s === tab}"${s === today ? ' class="today" aria-label="' + l + ' (today)"' : ''}>${l}</button>`).join('');
   const d = data.days.find(d => slug(d) === tab);
@@ -177,6 +191,23 @@ function render() {
 weeks.onclick = e => { const b = e.target.closest('button'); if (b) { week = +b.dataset.w; localStorage.week = week; render(); } };
 tabs.onclick = e => { const b = e.target.closest('button'); if (b) { history.replaceState(null, '', '#' + b.dataset.t); render(); scrollTo(0, 0); } };
 onhashchange = render;
+
+// keep the phone awake during a session (NoSleep.js → native Wake Lock where the browser has it)
+let noSleep = null, awake = false;
+const wakeBtn = document.getElementById('wake');
+wakeBtn.onclick = async () => {
+  try {
+    if (!noSleep) noSleep = new NoSleep();
+    if (awake) { noSleep.disable(); awake = false; }
+    else { await noSleep.enable(); awake = true; } // enable() must run inside this tap
+  } catch (e) { awake = false; }
+  wakeBtn.setAttribute('aria-pressed', awake);
+  wakeBtn.textContent = awake ? 'Screen stays on' : 'Keep screen on';
+};
+// the browser releases the lock when the tab is backgrounded — reclaim it on return
+document.addEventListener('visibilitychange', () => {
+  if (awake && noSleep && document.visibilityState === 'visible') noSleep.enable().catch(() => {});
+});
 fetch('data.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { data = d; render(); })
   .catch(e => view.textContent = 'Could not load data.json: ' + e);
 </script>
