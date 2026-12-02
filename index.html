@@ -60,6 +60,9 @@
   .sub { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
   .swapflag { display: inline-block; margin: 12px 0 0; padding: 4px 11px; border-radius: 999px;
               background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 650; letter-spacing: .01em; }
+  h1.rest { font-size: 52px; letter-spacing: .02em; margin-top: 40px; }
+  .restswap { margin: 24px 0 0; font-size: 16px; }
+  .restnext { margin: 20px 0 0; color: var(--muted); font-size: 15px; }
   h2 { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
        margin: 32px 0 4px; }
   .warm { font-size: 15px; margin: 16px 0 0; max-width: 62ch; }
@@ -157,6 +160,18 @@ function dayView(d) {
     ${d.evening ? `<h2>Evening</h2>${list(d.evening, w)}` : ''}`;
 }
 
+// off days: just REST, with the swap session one tap away when today can take it
+function restView() {
+  const swapDay = data.days.find(d => swapSlug(d) === today); // a session swappable onto today (Friday → Thu)
+  let next = null;
+  for (let k = 1; k <= 7 && !next; k++) next = data.days.find(d => slug(d) === DOW[(dow + k) % 7]);
+  const lift = next && next.items.find(it => it.tm && !it.pct);
+  return `<h1 class="rest">REST</h1><p class="sub">${todayFull} · no session today</p>
+    ${swapDay
+      ? `<p class="restswap">Running ${swapDay.day}'s session today? <a href="#${slug(swapDay)}">Open it →</a></p>`
+      : (next ? `<p class="restnext">Next: ${next.day}${lift ? ' · ' + lift.name : ''}</p>` : '')}`;
+}
+
 function notesView() {
   const t = data.tests;
   const rows = t && (t.log.length ? t.log.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')
@@ -169,16 +184,16 @@ function notesView() {
 }
 
 const slug = d => d.day.slice(0, 3).toLowerCase();
-const DOW = ['sun','mon','tue','wed','thu','fri','sat'], today = DOW[new Date().getDay()];
-// a day may name an alternate weekday it can be run on (Friday ⇄ Thursday); it counts as "today" then too
+const DOW = ['sun','mon','tue','wed','thu','fri','sat'];
+const DAYFULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const dow = new Date().getDay(), today = DOW[dow], todayFull = DAYFULL[dow];
+// a day may name an alternate weekday it can be run on (Friday ⇄ Thursday); used for the swap pill + rest-day hint
 const swapSlug = d => d.swap ? d.swap.slice(0, 3).toLowerCase() : '';
-const isToday = d => slug(d) === today || swapSlug(d) === today;
 
-// no hash → today's session, or the next one coming up
+// no hash → today's session, or REST when nothing's scheduled today
 function defaultTab() {
-  const t = DOW.indexOf(today);
-  for (let k = 0; k < 7; k++) { const dow = DOW[(t + k) % 7], d = data.days.find(d => slug(d) === dow || swapSlug(d) === dow); if (d) return slug(d); }
-  return 'notes';
+  const d = data.days.find(d => slug(d) === today);
+  return d ? slug(d) : 'rest';
 }
 
 function render() {
@@ -187,14 +202,14 @@ function render() {
   else tab = location.hash.slice(1) || defaultTab();
   tabs.innerHTML = data.days.map(d => {
     const s = slug(d), l = d.day.slice(0, 3);
-    const now = isToday(d) ? ` class="today" aria-label="${l} (today${swapSlug(d) === today && s !== today ? ', ' + d.swap + ' swap' : ''})"` : '';
+    const now = s === today ? ` class="today" aria-label="${l} (today)"` : '';
     return `<button data-t="${s}" aria-pressed="${s === tab}"${now}>${l}</button>`;
   }).join('') + `<button data-t="notes" aria-pressed="${tab === 'notes'}">Notes</button>`;
   const d = data.days.find(d => slug(d) === tab);
   weeks.hidden = !d;
   weeks.innerHTML = [1, 2, 3, 4].map(n =>
     `<button data-w="${n}" aria-pressed="${n === week}">${n === 4 ? 'Deload' : 'Week ' + n}</button>`).join('');
-  view.innerHTML = d ? dayView(d) : notesView();
+  view.innerHTML = d ? dayView(d) : (tab === 'rest' ? restView() : notesView());
 }
 
 weeks.onclick = e => { const b = e.target.closest('button'); if (b) { week = +b.dataset.w; localStorage.week = week; render(); } };
