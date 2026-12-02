@@ -45,9 +45,24 @@
                 font-size: 15px; font-weight: 550; color: var(--muted); transition: background-color .15s, color .15s; }
   .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 
+  /* keep-awake toggle: quiet pill, fills with the accent when live */
+  .util { display: flex; justify-content: flex-end; margin-top: 12px; }
+  .wakebtn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px;
+             border: 1px solid var(--line); background: var(--surface); color: var(--muted);
+             border-radius: 999px; font-size: 13px; font-weight: 600;
+             transition: background-color .15s, color .15s, border-color .15s; }
+  .wakebtn::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .45; }
+  .wakebtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .wakebtn[aria-pressed="true"]::before { opacity: 1; }
+
   main { padding-bottom: 48px; }
   h1 { font-size: 30px; font-weight: 750; line-height: 1.1; letter-spacing: -.015em; margin: 24px 0 0; }
   .sub { color: var(--muted); font-size: 15px; margin: 6px 0 0; }
+  .swapflag { display: inline-block; margin: 12px 0 0; padding: 4px 11px; border-radius: 999px;
+              background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 650; letter-spacing: .01em; }
+  h1.rest { font-size: 52px; letter-spacing: .02em; margin-top: 40px; }
+  .restswap { margin: 24px 0 0; font-size: 16px; }
+  .restnext { margin: 20px 0 0; color: var(--muted); font-size: 15px; }
   h2 { font-size: 13px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--muted);
        margin: 32px 0 4px; }
   .warm { font-size: 15px; margin: 16px 0 0; max-width: 62ch; }
@@ -85,9 +100,11 @@
 <body>
 <header><nav class="wrap tabs" id="tabs" aria-label="Day"></nav></header>
 <main class="wrap">
+  <div class="util"><button id="wake" class="wakebtn" type="button" aria-pressed="false">Keep screen on</button></div>
   <nav class="seg" id="weeks" aria-label="Week"></nav>
   <div id="view"><p class="sub">Loading…</p></div>
 </main>
+<script src="nosleep.min.js"></script>
 <script>
 // 5/3/1: [set 1, set 2, top set] percent of TM and reps, per week (week 4 = deload)
 const PCT  = [[.65,.75,.85], [.70,.80,.90], [.75,.85,.95], [.40,.50,.60]];
@@ -95,7 +112,7 @@ const REPS = [[5,5,5], [3,3,3], [5,3,1], [5,5,5]];
 const down = x => Math.floor(x / 2.5 + 1e-9) * 2.5; // round down to a loadable plate
 console.assert(down(115*.65) === 72.5 && down(95*.85) === 80 && down(115*.5) === 57.5, '5/3/1 rounding broke');
 
-let data, week = +localStorage.week || 1, tab;
+let data, week = +localStorage.week || 1, tab, firstRender = true;
 const isNum = v => typeof v === 'number' || /^[\d.×]+$/.test(v);
 const loadHtml = v => v === undefined ? '' :
   isNum(v) ? `<span class="load">${v} kg</span>` : `<span class="load word">${v}</span>`;
@@ -136,10 +153,23 @@ function list(items, w) {
 function dayView(d) {
   const w = week - 1, warm = d.items.find(it => /^warm-up/i.test(it.name));
   const items = d.items.filter(it => it !== warm);
-  return `<h1>${d.day}</h1><p class="sub">${d.note || ''}</p>
+  const swapNow = swapSlug(d) === today && slug(d) !== today; // viewing the swap day on its swap weekday
+  return `<h1>${d.day}</h1>${swapNow ? `<p class="swapflag">Today · running as the ${d.swap} swap</p>` : ''}<p class="sub">${d.note || ''}</p>
     ${warm ? `<p class="warm"><b>Warm-up:</b> ${warm.name.replace(/^warm-up:\s*/i, '')}</p>` : ''}
     <h2>Session</h2>${list(items, w)}
     ${d.evening ? `<h2>Evening</h2>${list(d.evening, w)}` : ''}`;
+}
+
+// off days: just REST, with the swap session one tap away when today can take it
+function restView() {
+  const swapDay = data.days.find(d => swapSlug(d) === today); // a session swappable onto today (Friday → Thu)
+  let next = null;
+  for (let k = 1; k <= 7 && !next; k++) next = data.days.find(d => slug(d) === DOW[(dow + k) % 7]);
+  const lift = next && next.items.find(it => it.tm && !it.pct);
+  return `<h1 class="rest">REST</h1><p class="sub">${todayFull} · no session today</p>
+    ${swapDay
+      ? `<p class="restswap">Running ${swapDay.day}'s session today? <a href="#${slug(swapDay)}">Open it →</a></p>`
+      : (next ? `<p class="restnext">Next: ${next.day}${lift ? ' · ' + lift.name : ''}</p>` : '')}`;
 }
 
 function notesView() {
@@ -154,29 +184,54 @@ function notesView() {
 }
 
 const slug = d => d.day.slice(0, 3).toLowerCase();
-const DOW = ['sun','mon','tue','wed','thu','fri','sat'], today = DOW[new Date().getDay()];
+const DOW = ['sun','mon','tue','wed','thu','fri','sat'];
+const DAYFULL = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const dow = new Date().getDay(), today = DOW[dow], todayFull = DAYFULL[dow];
+// a day may name an alternate weekday it can be run on (Friday ⇄ Thursday); used for the swap pill + rest-day hint
+const swapSlug = d => d.swap ? d.swap.slice(0, 3).toLowerCase() : '';
 
-// no hash → today's session, or the next one coming up
+// no hash → today's session, or REST when nothing's scheduled today
 function defaultTab() {
-  const t = DOW.indexOf(today);
-  for (let k = 0; k < 7; k++) { const d = data.days.find(d => slug(d) === DOW[(t + k) % 7]); if (d) return slug(d); }
-  return 'notes';
+  const d = data.days.find(d => slug(d) === today);
+  return d ? slug(d) : 'rest';
 }
 
 function render() {
-  tab = location.hash.slice(1) || defaultTab();
-  tabs.innerHTML = data.days.map(d => [slug(d), d.day.slice(0, 3)]).concat([['notes', 'Notes']])
-    .map(([s, l]) => `<button data-t="${s}" aria-pressed="${s === tab}"${s === today ? ' class="today" aria-label="' + l + ' (today)"' : ''}>${l}</button>`).join('');
+  // on open, the date picks the day (today's session, else the next one) — a stale hash never wins
+  if (firstRender) { firstRender = false; tab = defaultTab(); history.replaceState(null, '', '#' + tab); }
+  else tab = location.hash.slice(1) || defaultTab();
+  tabs.innerHTML = data.days.map(d => {
+    const s = slug(d), l = d.day.slice(0, 3);
+    const now = s === today ? ` class="today" aria-label="${l} (today)"` : '';
+    return `<button data-t="${s}" aria-pressed="${s === tab}"${now}>${l}</button>`;
+  }).join('') + `<button data-t="notes" aria-pressed="${tab === 'notes'}">Notes</button>`;
   const d = data.days.find(d => slug(d) === tab);
   weeks.hidden = !d;
   weeks.innerHTML = [1, 2, 3, 4].map(n =>
     `<button data-w="${n}" aria-pressed="${n === week}">${n === 4 ? 'Deload' : 'Week ' + n}</button>`).join('');
-  view.innerHTML = d ? dayView(d) : notesView();
+  view.innerHTML = d ? dayView(d) : (tab === 'rest' ? restView() : notesView());
 }
 
 weeks.onclick = e => { const b = e.target.closest('button'); if (b) { week = +b.dataset.w; localStorage.week = week; render(); } };
 tabs.onclick = e => { const b = e.target.closest('button'); if (b) { history.replaceState(null, '', '#' + b.dataset.t); render(); scrollTo(0, 0); } };
 onhashchange = render;
+
+// keep the phone awake during a session (NoSleep.js → native Wake Lock where the browser has it)
+let noSleep = null, awake = false;
+const wakeBtn = document.getElementById('wake');
+wakeBtn.onclick = async () => {
+  try {
+    if (!noSleep) noSleep = new NoSleep();
+    if (awake) { noSleep.disable(); awake = false; }
+    else { await noSleep.enable(); awake = true; } // enable() must run inside this tap
+  } catch (e) { awake = false; }
+  wakeBtn.setAttribute('aria-pressed', awake);
+  wakeBtn.textContent = awake ? 'Screen stays on' : 'Keep screen on';
+};
+// the browser releases the lock when the tab is backgrounded — reclaim it on return
+document.addEventListener('visibilitychange', () => {
+  if (awake && noSleep && document.visibilityState === 'visible') noSleep.enable().catch(() => {});
+});
 fetch('data.json', { cache: 'no-cache' }).then(r => r.json()).then(d => { data = d; render(); })
   .catch(e => view.textContent = 'Could not load data.json: ' + e);
 </script>
