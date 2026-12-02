@@ -73,6 +73,22 @@ components:
   exercise-row-main:
     backgroundColor: "{colors.lift-band}"
     padding: "16px"
+  keep-awake-toggle:
+    textColor: "{colors.pencil}"
+    backgroundColor: "{colors.chalk-paper}"
+    border: "1px {colors.rule-line}"
+    rounded: "999px"
+    height: "40px"
+  keep-awake-toggle-active:
+    backgroundColor: "{colors.oxide}"
+    textColor: "{colors.oxide-on}"
+  rest-headline:
+    textColor: "{colors.iron-ink}"
+    fontSize: "52px"
+  swap-flag:
+    backgroundColor: "{colors.oxide}"
+    textColor: "{colors.oxide-on}"
+    rounded: "999px"
 ---
 
 # Design System: Training
@@ -83,14 +99,14 @@ components:
 
 A sheet of paper a good coach hands you, clipped to the rack: ruled lines, a number column, terse notes in pencil. The page reads at arm's length under fluorescent gym light, between sets, with sweaty hands. The load and the sets×reps are the only loud things; everything else is pencil.
 
-Density is moderate and vertical. One day per screen, one exercise per ruled row, numbered the way lifters already read programs (1, 2, 3a, 3b). The only persistent chrome is a row of index tabs for the days. No libraries, no web fonts, no decorative motion: it must be readable before the gym wifi finishes thinking.
+Density is moderate and vertical. One day per screen, one exercise per ruled row, numbered the way lifters already read programs (1, 2, 3a, 3b). The only persistent chrome is a row of index tabs for the days. No web fonts, no CDNs, no decorative motion — the lone JS dependency (NoSleep.js, behind the keep-screen-awake toggle) is vendored locally — so it must be readable before the gym wifi finishes thinking.
 
 This system rejects fitness-app neon on black (Strava, Whoop, gym-bro dark UI with lime or orange accents) and gamified trackers (streaks, badges, progress rings, confetti, motivational copy).
 
 **Key Characteristics:**
 - Light chalk paper by default; a warm dark variant follows the system theme.
 - The weight and the sets×reps are the biggest things on every row.
-- One accent (oxide red) for "you are here": active tab, active week, today.
+- One accent (oxide red) for "you are here" and "what's on": active tab, active week, today, the swap flag, the live keep-awake toggle.
 - Hairline rules and tonal bands instead of cards and shadows.
 - Superset pairs shown by numbering (3a/3b) and a dashed rule, never by tags.
 
@@ -110,7 +126,7 @@ Restrained: warm-tinted neutrals carry the page, one oxide accent marks position
 - **Rule Line** (oklch(89% 0.01 70); dark: oklch(31% 0.012 50)): row dividers, header border, table rules.
 
 ### Named Rules
-**The Position Rule.** Oxide only answers "where am I?" (day, week, today). It never decorates, never colors a number, never fills a row.
+**The Position Rule.** Oxide answers "where am I?" and "what's on?" — the active day, the active week, today, the swap flag, and the single live control (keep-awake). It never decorates, never colors a number, never fills an exercise row.
 
 **The One Band Rule.** Lift Band appears on exactly one row per day: the 5/3/1 main lift. If two rows are tinted, the hierarchy is gone.
 
@@ -140,10 +156,10 @@ Flat. No shadows anywhere. Depth comes from tone (Lift Band, Chalk Paper track) 
 ## 5. Components
 
 ### Navigation: Day Index Tabs
-- **Style:** full-width row of equal tabs (Mon, Tue, Thu, Fri, Notes), 48px tall, Title type, Pencil text, no background.
+- **Style:** full-width row of equal tabs (Mon, Wed, Fri, Notes), 48px tall, Title type, Pencil text, no background.
 - **Active:** Iron Ink text plus a 3px Oxide underline.
 - **Today:** a 6px Oxide dot above the label, plus "(today)" in the accessible name.
-- **Behavior:** the only sticky element. Each tab sets the URL hash (`#thu`), so a tab can be linked or bookmarked. No hash opens today's session, or the next one.
+- **Behavior:** the only sticky element. Each tab sets the URL hash (`#fri`) for in-app navigation. A fresh open is driven by the date, not the hash: today's session, or a `REST` screen on an off day — a stale hash never wins.
 
 ### Week Segmented Control
 - **Shape:** Chalk Paper track with gently curved corners (10px), 3px inset; segments 40px tall with 7px corners.
@@ -159,6 +175,18 @@ Flat. No shadows anywhere. Depth comes from tone (Lift Band, Chalk Paper track) 
 
 ### Warm-up Line
 - Plain paragraph under the day subtitle, "Warm-up:" in 650 weight. Not a box.
+
+### Keep-awake Toggle
+- **Style:** a quiet pill, right-aligned above the week control; Pencil text on Chalk Paper, 1px Rule Line border, 999px corners, 40px tall. A small dot precedes the label.
+- **Active:** fills Oxide with Oxide-on text (the one live-control state oxide is allowed to mark).
+- **Behavior:** keeps the phone screen on for the session via NoSleep.js (the native Screen Wake Lock API under the hood). Toggled by tap; reclaims the lock when the tab returns to the foreground.
+
+### Rest Day
+- When nothing is scheduled for today, the day view is a single large **REST** headline (52px Iron Ink) with the weekday in Pencil beneath.
+- Below it, one muted line: the next session ("Next: Wednesday · Bench Press"), or — on the weekday a session names via `swap` in `data.json` — a one-tap Oxide link to open that session.
+
+### Swap Flag
+- An Oxide pill under the day name ("Today · running as the Thursday swap"), shown only when a day is opened on the alternate weekday it declares via `swap`. Marks "today's session, run early" without a separate tab.
 
 ### Tables (Cycle tests)
 - Hairline rules under each row, Pencil header text, tabular figures, horizontal scroll inside its own container only.
@@ -178,5 +206,5 @@ Flat. No shadows anywhere. Depth comes from tone (Lift Band, Chalk Paper track) 
 - **Don't** wrap exercises in cards or add shadows; rows are ruled lines on paper.
 - **Don't** use Oxide on numbers, rows, or decoration (The Position Rule).
 - **Don't** add tags or badges to rows ("superset", "new"); the numbering already says it.
-- **Don't** add a web font, icon font, or JS library. System fonts only.
+- **Don't** add web fonts, icon fonts, or CDN-loaded scripts; system fonts only. The one vendored library (NoSleep.js, for keep-awake) is the sole exception — committed to the repo, never pulled from a CDN.
 - **Don't** use `border-left` stripes, gradient text, or glass blur.

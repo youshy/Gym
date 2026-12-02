@@ -10,7 +10,7 @@ One lifter (the author). Uses the page on a phone at the gym, between sets, ofte
 
 ## Product Purpose
 
-A personal training plan viewer. `data.json` holds the program (days, exercises, 5/3/1 training maxes, rules, cycle tests); `index.html` renders the current week and day with weights calculated and rounded down to loadable plates. Success: open it mid-session and know the next lift and load instantly, with no scrolling hunt and no math.
+A personal training plan viewer. `data.json` holds the program (days, exercises, 5/3/1 training maxes, rules, cycle tests); `index.html` renders the current week and day with weights calculated and rounded down to loadable plates. It opens straight to today's session — or a plain `REST` screen on an off day — and a keep-screen-awake toggle holds the display on through the workout. Success: open it mid-session and know the next lift and load instantly, with no scrolling hunt and no math.
 
 ## Brand Personality
 
@@ -27,7 +27,7 @@ Plain, fast, trustworthy. Like a well-made paper program sheet from a good coach
 2. **One glance, one answer.** Show only the current day and week; navigation is always reachable without scrolling.
 3. **Paper-sheet familiarity.** Use conventions lifters already read (3a/3b supersets, TM, `+` sets) instead of inventing UI.
 4. **Data drives the page.** All program content lives in `data.json`; the page never hardcodes exercises or weights.
-5. **Nothing to wait for.** No libraries, no web fonts, no decorative motion; it loads instantly on gym wifi.
+5. **Nothing to wait for.** No web fonts, no CDNs, no decorative motion; it loads instantly on gym wifi and works offline. The one JS dependency — NoSleep.js, powering the keep-screen-awake toggle — is vendored into the repo (never pulled from a CDN), so it loads with the page like everything else.
 
 ## Accessibility & Inclusion
 
