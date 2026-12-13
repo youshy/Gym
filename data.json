@@ -75,7 +75,7 @@
         {"name": "Clean pull", "kg": "fast & crisp", "weeks": ["5×2", "6×2", "5×2", "3×2"], "note": "no catch this cycle — replaces broad jump + power clean · triple extension, shrug, let it drop · last cycle's clean top weight, up to +10% while it stays fast · primes the deadlift"},
         {"name": "Deadlift", "tm": "deadlift", "note": "low volume: main sets only, no + set, no FSL · hip-dominant, knee-friendly · belt on, stop the instant the back talks · back grumpy → trap bar, same weights"},
         {"name": "Underhand barbell row", "kg": 67.5, "weeks": ["3×6", "3×7", "3×8", "2×6"], "note": "horizontal pull — biceps bias"},
-        {"name": "Barbell hip thrust", "kg": "2 in reserve", "weeks": ["3×8", "3×9", "3×10", "2×8"], "note": "replaces Bulgarian split squat — glutes without the knee load · shins vertical, 1 s squeeze at the top · log the weight"},
+        {"name": "Barbell hip thrust", "kg": 80, "weeks": ["3×8", "3×9", "3×10", "2×8"], "note": "replaces Bulgarian split squat — glutes without the knee load · pad the bar · shins vertical, 1 s squeeze at the top · week 1: 3+ in reserve → +10 kg, grinding → 70 · log the weight"},
         {"name": "⇄ Banded lateral walk (per side)", "kg": "mini band", "weeks": ["3×12", "3×12", "3×15", "1×12"], "note": "hip abductors keep the knees tracking over the toes · band above the knees, stay low"},
         {"name": "Lateral raises", "kg": 7.5, "weeks": ["3×15", "3×16", "3×18", "2×12"], "note": "shoulders 2 of 2 — size · strict, no swing"},
         {"name": "⇄ Face pulls", "kg": 17.5, "weeks": ["3×10", "3×12", "3×14", "2×10"]},
